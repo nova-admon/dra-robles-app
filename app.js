@@ -18,6 +18,9 @@
   let token = null, tokenExp = 0, tokenClient = null, userEmail = '';
   let cache = { folders: null, foldersAt: 0, events: null, eventsAt: 0 };
 
+  window.addEventListener('error', (e) => { try { add('sys', 'Error: ' + e.message); } catch { } });
+  window.addEventListener('unhandledrejection', (e) => { try { add('sys', 'Error: ' + ((e.reason && e.reason.message) || e.reason)); } catch { } });
+
   /* ---------- UI ---------- */
   const fmtT = (ts) => new Date(ts).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
   function persistChat() { chat = chat.slice(-200); save(LS.chat, chat); }
@@ -91,7 +94,10 @@
     return true;
   }
   function getToken(interactive) {
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve0, reject0) => {
+      let done = false; const tm = setTimeout(() => { if (!done) { done = true; reject0(new Error('Google no respondió')); } }, 20000);
+      const resolve = (v) => { if (!done) { done = true; clearTimeout(tm); resolve0(v); } };
+      const reject = (e) => { if (!done) { done = true; clearTimeout(tm); reject0(e); } };
       if (haveToken()) return resolve(token);
       if (!tokenClient && !initAuth()) return reject(new Error('Sin conexión con Google'));
       tokenClient.callback = (r) => {
@@ -335,9 +341,17 @@
       if (out.mensaje) add('bot', out.mensaje);
       for (const a of out.acciones || []) { try { await runAction(a); } catch (e) { add('sys', 'No pude ejecutar una acción: ' + (e.message || e)); } }
     } catch (e) {
-      m.failed = true; rerender(m); add('sys', (e.message || e) + ' Tu mensaje quedó guardado: toca ⏳ o escribe de nuevo para reintentar.');
+      m.failed = true; rerender(m); add('sys', (e.message || e) + '. Tu mensaje quedó guardado.');
+      if (/Google|sesión|cancelado|popup/i.test(String(e.message || e))) reconnectBubble();
       window.__retry = () => send(m.text, m);
-    } finally { sending = false; $('status').textContent = 'en línea'; }
+    } finally { sending = false; $('status').textContent = 'en línea · v3'; }
+  }
+
+  function reconnectBubble() {
+    const m = add('sys', 'Hay que volver a conectar con Google.'); const d = document.getElementById('m' + m.id);
+    const b = document.createElement('button'); b.className = 'primary'; b.style.marginTop = '8px'; b.textContent = 'Reconectar con Google';
+    b.onclick = async () => { try { await getToken(true); add('sys', '✅ Conectado. Vuelva a enviar su mensaje.'); if (window.__retry) window.__retry(); } catch (e) { add('sys', 'No se pudo conectar: ' + (e.message || e)); } };
+    d.appendChild(document.createElement('br')); d.appendChild(b);
   }
 
   /* ---------- Dictado (reconocimiento de voz de Android/Chrome) ---------- */
@@ -381,7 +395,11 @@
     $('btnSend').onclick = submit; $('btnMic').onclick = micToggle;
     $('txt').addEventListener('input', () => { autosize(); toggleBtn(); });
     $('btnPend').onclick = () => { processQueue(false); if (window.__retry) window.__retry(); };
-    document.querySelectorAll('#chips button').forEach((b) => { b.onclick = () => { $('txt').value = b.dataset.t; $('txt').focus(); toggleBtn(); if (!/Nueva cita|dictar/i.test(b.dataset.t)) submit(); }; });
+    document.querySelectorAll('#chips button').forEach((b) => { b.onclick = () => {
+      if (b.dataset.t === 'Nueva cita') { add('bot', 'Claro. Dígame: tutor y teléfono, mascota (especie, raza, edad), motivo, si es primera vez o subsecuente, quién la refiere, y fecha, hora y duración. Puede dictarlo con 🎤 o escribirlo.'); return; }
+      if (/dictar/i.test(b.dataset.t)) { add('sys', '🎤 Escuchando… dicte la consulta completa. Al terminar toque ➤ para enviar.'); if (!recOn) micToggle(); return; }
+      $('txt').value = b.dataset.t; toggleBtn(); submit();
+    }; });
     window.addEventListener('online', () => processQueue(true));
     document.addEventListener('visibilitychange', () => { if (!document.hidden && queue.length) processQueue(true); });
     setInterval(() => { if (queue.length && navigator.onLine) processQueue(true); }, 60000);
