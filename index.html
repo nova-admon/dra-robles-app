@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#075e54">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<title>Asistente Dra. Robles</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="login" class="login hidden">
+  <img src="icons/icon-192.png" width="96" height="96" alt="">
+  <h1>Asistente Dra. Robles</h1>
+  <p>Historias clínicas por voz y agenda de citas.</p>
+  <button id="btnLogin" class="primary">Entrar con Google</button>
+  <p id="loginMsg" class="small"></p>
+</div>
+<div id="app" class="app hidden">
+  <header>
+    <div class="avatar">👁️</div>
+    <div class="title"><b>Asistente Dra. Robles</b><span id="status">en línea</span></div>
+    <button id="btnPend" class="pend hidden" title="Pendientes">⏳ <span id="pendN">0</span></button>
+  </header>
+  <main id="chat"></main>
+  <div id="chips" class="chips">
+    <button data-t="Nueva cita">📅 Nueva cita</button>
+    <button data-t="¿Qué citas tengo hoy y mañana?">📋 Agenda</button>
+    <button data-t="Voy a dictar una consulta nueva.">🎙️ Dictar historia</button>
+  </div>
+  <footer>
+    <textarea id="txt" rows="1" placeholder="Escribe o dicta…"></textarea>
+    <button id="btnMic" class="round" aria-label="Dictar">🎤</button>
+    <button id="btnSend" class="round hidden" aria-label="Enviar">➤</button>
+  </footer>
+</div>
+<script src="vendor/docx.js"></script>
+<script src="vendor/jspdf.js"></script>
+<script src="config.js"></script>
+<script src="historia.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="app.js"></script>
+</body>
+</html>
