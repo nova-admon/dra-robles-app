@@ -5,7 +5,7 @@ const MODEL = Deno.env.get("ANTHROPIC_MODEL") ?? "claude-sonnet-5-5";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "content-type, x-google-token, authorization, apikey",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
 const json = (o: unknown, status = 200) =>
   new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -66,6 +66,10 @@ async function emailFromGoogleToken(tok: string): Promise<string | null> {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  if (req.method === "GET") {
+    return json({ ok: true, ANTHROPIC_API_KEY: !!Deno.env.get("ANTHROPIC_API_KEY"),
+      ALLOWED_EMAILS: (Deno.env.get("ALLOWED_EMAILS") ?? "").split(",").filter((x) => x.trim()).length });
+  }
   if (req.method !== "POST") return json({ error: "método no permitido" }, 405);
 
   const allowed = (Deno.env.get("ALLOWED_EMAILS") ?? "").toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
