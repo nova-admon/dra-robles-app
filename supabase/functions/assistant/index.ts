@@ -98,13 +98,14 @@ Deno.serve(async (req) => {
       max_tokens: 6000,
       system: SYSTEM + "\n\nCONTEXTO ACTUAL (JSON):\n" + ctx,
       tools: [TOOL],
-      tool_choice: { type: "tool", name: "responder" },
       messages,
     }),
   });
   if (!r.ok) return json({ error: "fallo del asistente", detalle: (await r.text()).slice(0, 300) }, 502);
   const out = await r.json();
   const tu = (out.content ?? []).find((c: any) => c.type === "tool_use");
-  if (!tu) return json({ error: "respuesta vacía" }, 502);
-  return json(tu.input);
+  if (tu) return json(tu.input);
+  const texto = (out.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n").trim();
+  if (texto) return json({ mensaje: texto, acciones: [] });
+  return json({ error: "respuesta vacía" }, 502);
 });

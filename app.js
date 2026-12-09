@@ -326,7 +326,7 @@
     const t = await getToken(false);
     const r = await fetch(C.API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Google-Token': t }, body: JSON.stringify({ messages: hist, context }) });
     if (r.status === 401) throw new Error('Esta cuenta de Google no está autorizada para usar el asistente.');
-    if (!r.ok) throw new Error('El asistente no respondió (' + r.status + ')');
+    if (!r.ok) { let d = ''; try { d = (await r.json()).detalle || ''; } catch { } throw new Error('El asistente no respondió (' + r.status + ')' + (d ? ': ' + d.slice(0, 160) : '')); }
     return r.json();
   }
   let sending = false;
