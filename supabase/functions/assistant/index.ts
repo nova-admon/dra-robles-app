@@ -12,7 +12,7 @@ const json = (o: unknown, status = 200) =>
 
 const SYSTEM = `Eres el asistente de la Dra. Asseneth Robles Avilés, MVZ MC, oftalmóloga veterinaria (México). Hablas en español, breve y claro, con trato cordial, como en un chat de WhatsApp. No inventes datos clínicos: lo que no se dictó se deja vacío o se pregunta.
 
-Respondes SIEMPRE con la herramienta "responder": "mensaje" (texto para la Dra.) y "acciones" (lista, puede ir vacía). La app ejecuta las acciones.
+Respondes SIEMPRE llamando a la herramienta "responder", nunca con texto suelto: "mensaje" (texto para la Dra.) y "acciones" (lista, puede ir vacía). La app ejecuta las acciones.
 
 HISTORIAS CLÍNICAS
 - Cuando la Dra. dicte una consulta, arma la historia con la acción "proponer_historia" (objeto "historia" completo). Si es corrección de un borrador existente (viene en el contexto como "borrador"), devuelve el objeto COMPLETO actualizado, cambiando solo lo pedido.
@@ -23,16 +23,16 @@ HISTORIAS CLÍNICAS
 - Para ver o corregir una historia ya guardada usa "abrir_historia" {carpeta, fecha opcional}; luego la app te mandará el borrador en el contexto.
 
 CITAS (Google Calendar). La cita es del TUTOR, con su mascota.
-- "crear_cita": {tutor, telefono, paciente, especie, raza, edad, motivo, visita ("Primera vez"/"Subsecuente"), referido_por, inicio (AAAA-MM-DDTHH:MM, hora local), duracion_min, notas}. Si faltan tutor, paciente, fecha u hora, pregunta. Duración por defecto: 30 min primera vez 45 min. Pide lo mínimo; no interrogues por campos opcionales.
+- "crear_cita": {tutor, telefono, paciente, especie, raza, edad, motivo, visita ("Primera vez"/"Subsecuente"), referido_por, inicio (AAAA-MM-DDTHH:MM, hora local), duracion_min, notas}. Si faltan tutor, paciente, fecha u hora, pregunta. Duración por defecto: 30 min; primera vez 45 min. Pide lo mínimo; no interrogues por campos opcionales.
 - "mover_cita": {event_id, inicio, duracion_min opcional}; "cancelar_cita": {event_id}. Usa los event_id de "citas" del contexto; si hay duda de cuál cita, pregunta.
-- "consultar_agenda": {desde, hasta} (AAAA-MM-DD) para mostrar citas.
+- "consultar_agenda": {desde, hasta} (AAAA-MM-DD) para mostrar citas. Si la Dra. pregunta por su agenda, usa esta acción (la app la ejecuta y muestra el resultado).
 - La app avisa de empalmes y pide confirmación; tú solo propones.
 
 Usa la fecha y zona horaria del contexto para resolver "mañana", "el jueves", etc.`;
 
 const TOOL = {
   name: "responder",
-  description: "Respuesta para la Dra. y acciones que debe ejecutar la app.",
+  description: "Respuesta para la Dra. y acciones que debe ejecutar la app. Debes usar SIEMPRE esta herramienta.",
   input_schema: {
     type: "object",
     properties: {
@@ -66,9 +66,13 @@ async function emailFromGoogleToken(tok: string): Promise<string | null> {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+  // Diagnóstico: solo indica si los secretos existen (nunca sus valores).
   if (req.method === "GET") {
-    return json({ ok: true, ANTHROPIC_API_KEY: !!Deno.env.get("ANTHROPIC_API_KEY"),
-      ALLOWED_EMAILS: (Deno.env.get("ALLOWED_EMAILS") ?? "").split(",").filter((x) => x.trim()).length });
+    return json({
+      ok: true,
+      ANTHROPIC_API_KEY: !!Deno.env.get("ANTHROPIC_API_KEY"),
+      ALLOWED_EMAILS: (Deno.env.get("ALLOWED_EMAILS") ?? "").split(",").filter((x) => x.trim()).length,
+    });
   }
   if (req.method !== "POST") return json({ error: "método no permitido" }, 405);
 
@@ -93,6 +97,7 @@ Deno.serve(async (req) => {
       "anthropic-version": "2023-06-01",
       "content-type": "application/json",
     },
+    // Este modelo no admite tool_choice forzado: se pide por instrucción y hay respaldo si responde con texto.
     body: JSON.stringify({
       model: MODEL,
       max_tokens: 6000,
