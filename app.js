@@ -52,7 +52,7 @@
       <p><b>Anamnesis</b><br>${esc(h.anamnesis).replace(/\n/g, '<br>')}</p>
       <table><tr><th>Prueba</th><th>OD</th><th>OS</th></tr>${rows}</table>
       <p><b>Diagnóstico</b><br>${esc(h.diagnostico).replace(/\n/g, '<br>')}</p><p><b>Tratamiento</b></p><ul>${meds}</ul>
-      <p><b>Plan</b><br>${esc(h.plan).replace(/\n/g, '<br>')}</p><p><b>Observaciones</b><br>${esc(h.observaciones).replace(/\n/g, '<br>')}</p></details>`;
+      ${h.tratamiento_oral ? `<p><b>Tratamiento oral</b><br>${esc(h.tratamiento_oral).replace(/\n/g, '<br>')}</p>` : ''}<p><b>Plan</b><br>${esc(h.plan).replace(/\n/g, '<br>')}</p><p><b>Observaciones</b><br>${esc(h.observaciones).replace(/\n/g, '<br>')}</p></details>`;
   }
   function citaResumen(d) {
     return `<p><b>${esc(d.tutor)}</b> · ${esc(d.paciente)} (${esc(d.especie)} ${esc(d.raza)} ${esc(d.edad)})</p>
@@ -162,6 +162,7 @@
     return out.id;
   }
   async function fontBuf(n) { return (await fetch('vendor/' + n)).arrayBuffer(); }
+  async function logoBuf() { return new Uint8Array(await (await fetch('logo.png')).arrayBuffer()); }
 
   // Guarda Word + PDF + datos. Idempotente: se puede reintentar sin duplicar.
   async function runJob(job) {
@@ -177,10 +178,10 @@
     }
     job.ids = job.ids || {};
     const keep = () => save(LS.queue, queue);
-    const docxBlob = await docx.Packer.toBlob(Historia.buildDocx(docx, h));
+    const docxBlob = await docx.Packer.toBlob(Historia.buildDocx(docx, h, { logo: await logoBuf() }));
     if (!job.ids.docx) job.ids.docx = await upsertFile(job.folderId, job.base + '.docx', docxBlob,
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document', job.knownIds && job.knownIds.docx), keep();
-    const pdfBuf = Historia.buildPdf(window.jspdf.jsPDF, { regular: await fontBuf('DejaVuSans.ttf'), bold: await fontBuf('DejaVuSans-Bold.ttf') }, h);
+    const pdfBuf = Historia.buildPdf(window.jspdf.jsPDF, { regular: await fontBuf('DejaVuSans.ttf'), bold: await fontBuf('DejaVuSans-Bold.ttf') }, h, { logo: (await logoBuf()).buffer });
     if (!job.ids.pdf) job.ids.pdf = await upsertFile(job.folderId, job.base + '.pdf', new Blob([pdfBuf], { type: 'application/pdf' }), 'application/pdf', job.knownIds && job.knownIds.pdf), keep();
     const data = new Blob([JSON.stringify(h, null, 1)], { type: 'application/json' });
     if (!job.ids.json) job.ids.json = await upsertFile(job.folderId, job.base + '_datos.json', data, 'application/json', job.knownIds && job.knownIds.json), keep();
